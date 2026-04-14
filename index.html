@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>뽀모도로 타이머</title>
+  <style>
+    /* ── Reset & Variables ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --clr-focus:   #e74c3c;
+      --clr-short:   #27ae60;
+      --clr-long:    #2980b9;
+      --clr-active:  var(--clr-focus);
+      --clr-bg:      #1a1a2e;
+      --clr-card:    #16213e;
+      --clr-surface: #0f3460;
+      --clr-text:    #eaeaea;
+      --clr-muted:   #8892a4;
+      --radius:      20px;
+      --transition:  0.35s cubic-bezier(.4,0,.2,1);
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--clr-bg);
+      color: var(--clr-text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 24px;
+      user-select: none;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; }
+    header h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: .04em; }
+    header p  { color: var(--clr-muted); font-size: .9rem; margin-top: 4px; }
+
+    /* ── Mode tabs ── */
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--clr-card);
+      padding: 6px;
+      border-radius: 50px;
+    }
+    .mode-tabs button {
+      border: none;
+      background: transparent;
+      color: var(--clr-muted);
+      padding: 8px 20px;
+      border-radius: 50px;
+      cursor: pointer;
+      font-size: .85rem;
+      font-weight: 600;
+      transition: var(--transition);
+    }
+    .mode-tabs button.active {
+      background: var(--clr-active);
+      color: #fff;
+    }
+
+    /* ── Timer card ── */
+    .card {
+      background: var(--clr-card);
+      border-radius: var(--radius);
+      padding: 40px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.4);
+      width: min(420px, 100%);
+    }
+
+    /* ── SVG ring ── */
+    .ring-wrap {
+      position: relative;
+      width: 220px;
+      height: 220px;
+    }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    .ring-bg   { fill: none; stroke: var(--clr-surface); stroke-width: 10; }
+    .ring-prog {
+      fill: none;
+      stroke: var(--clr-active);
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset .8s linear, stroke .35s;
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .timer-display {
+      font-size: 3.4rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .02em;
+      line-height: 1;
+    }
+    .timer-label {
+      font-size: .75rem;
+      color: var(--clr-muted);
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+
+    /* ── Controls ── */
+    .controls { display: flex; gap: 16px; align-items: center; }
+
+    .btn-main {
+      background: var(--clr-active);
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      padding: 14px 48px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: .06em;
+      transition: var(--transition);
+      box-shadow: 0 4px 20px rgba(0,0,0,.3);
+    }
+    .btn-main:hover  { filter: brightness(1.15); transform: translateY(-2px); }
+    .btn-main:active { transform: translateY(0); }
+
+    .btn-icon {
+      background: var(--clr-surface);
+      border: none;
+      border-radius: 50%;
+      width: 44px;
+      height: 44px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition);
+      color: var(--clr-muted);
+    }
+    .btn-icon:hover { background: #1a4a7a; color: #fff; }
+    .btn-icon svg { width: 18px; height: 18px; fill: currentColor; }
+
+    /* ── Session dots ── */
+    .sessions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .session-dots { display: flex; gap: 8px; }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--clr-surface);
+      transition: var(--transition);
+    }
+    .dot.done     { background: var(--clr-active); }
+    .dot.current  { background: var(--clr-active); box-shadow: 0 0 6px var(--clr-active); }
+    .session-text { color: var(--clr-muted); font-size: .8rem; }
+
+    /* ── Settings panel ── */
+    .settings-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: none;
+      color: var(--clr-muted);
+      cursor: pointer;
+      font-size: .82rem;
+      padding: 4px 8px;
+      border-radius: 8px;
+      transition: var(--transition);
+    }
+    .settings-toggle:hover { color: var(--clr-text); }
+
+    .settings-panel {
+      background: var(--clr-card);
+      border-radius: var(--radius);
+      padding: 24px 32px;
+      width: min(420px, 100%);
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.3);
+    }
+    .settings-panel.open { display: flex; }
+    .settings-panel h3 { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .setting-row label { color: var(--clr-muted); font-size: .88rem; }
+    .setting-row input[type=number] {
+      width: 70px;
+      background: var(--clr-surface);
+      border: none;
+      border-radius: 8px;
+      color: var(--clr-text);
+      font-size: .95rem;
+      text-align: center;
+      padding: 6px 10px;
+    }
+    .setting-row input[type=number]:focus { outline: 2px solid var(--clr-active); }
+
+    .btn-save {
+      align-self: flex-end;
+      background: var(--clr-active);
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      padding: 8px 24px;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .btn-save:hover { filter: brightness(1.15); }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--clr-surface);
+      color: #fff;
+      padding: 12px 28px;
+      border-radius: 50px;
+      font-size: .9rem;
+      font-weight: 600;
+      box-shadow: 0 4px 20px rgba(0,0,0,.4);
+      transition: transform .4s cubic-bezier(.4,0,.2,1);
+      pointer-events: none;
+      z-index: 99;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ── Color theming per mode ── */
+    body[data-mode="focus"]  { --clr-active: var(--clr-focus); }
+    body[data-mode="short"]  { --clr-active: var(--clr-short); }
+    body[data-mode="long"]   { --clr-active: var(--clr-long);  }
+
+    /* ── Pulse animation when running ── */
+    @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.6 } }
+    .timer-display.ticking { animation: pulse 1s ease-in-out infinite; }
+  </style>
+</head>
+<body data-mode="focus">
+
+  <header>
+    <h1>🍅 뽀모도로</h1>
+    <p>집중하고, 쉬고, 반복하세요.</p>
+  </header>
+
+  <!-- Mode tabs -->
+  <div class="mode-tabs" role="tablist">
+    <button class="active" data-mode="focus" role="tab">집중</button>
+    <button data-mode="short" role="tab">짧은 휴식</button>
+    <button data-mode="long"  role="tab">긴 휴식</button>
+  </div>
+
+  <!-- Timer card -->
+  <div class="card">
+
+    <!-- Ring -->
+    <div class="ring-wrap" aria-label="타이머 진행률">
+      <svg viewBox="0 0 220 220" width="220" height="220">
+        <circle class="ring-bg"   cx="110" cy="110" r="96" />
+        <circle class="ring-prog" cx="110" cy="110" r="96"
+                stroke-dasharray="603.19"
+                stroke-dashoffset="0" />
+      </svg>
+      <div class="ring-center">
+        <div class="timer-display" id="display">25:00</div>
+        <div class="timer-label"  id="modeLabel">집중 시간</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <!-- Skip back -->
+      <button class="btn-icon" id="btnReset" title="리셋">
+        <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+      </button>
+
+      <!-- Play / Pause -->
+      <button class="btn-main" id="btnPlay">시작</button>
+
+      <!-- Skip forward -->
+      <button class="btn-icon" id="btnSkip" title="건너뛰기">
+        <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zm2-8.14L11.03 12 8 14.14V9.86zM18 6h2v12h-2z"/></svg>
+      </button>
+    </div>
+
+    <!-- Session tracker -->
+    <div class="sessions">
+      <div class="session-dots" id="sessionDots"></div>
+      <div class="session-text" id="sessionText">세션 0 / 4</div>
+    </div>
+
+  </div>
+
+  <!-- Settings toggle -->
+  <button class="settings-toggle" id="settingsToggle">
+    <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24">
+      <path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+    </svg>
+    설정
+  </button>
+
+  <!-- Settings panel -->
+  <div class="settings-panel" id="settingsPanel">
+    <h3>타이머 설정 (분)</h3>
+    <div class="setting-row">
+      <label>집중 시간</label>
+      <input type="number" id="setFocus" min="1" max="60" value="25" />
+    </div>
+    <div class="setting-row">
+      <label>짧은 휴식</label>
+      <input type="number" id="setShort" min="1" max="30" value="5" />
+    </div>
+    <div class="setting-row">
+      <label>긴 휴식</label>
+      <input type="number" id="setLong"  min="1" max="60" value="15" />
+    </div>
+    <div class="setting-row">
+      <label>세션 수 (긴 휴식 전)</label>
+      <input type="number" id="setSessions" min="1" max="8" value="4" />
+    </div>
+    <button class="btn-save" id="btnSave">저장</button>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // ── State ──
+  const cfg = {
+    focus:    25,
+    short:    5,
+    long:     15,
+    sessions: 4,
+  };
+
+  const LABELS = {
+    focus: '집중 시간',
+    short: '짧은 휴식',
+    long:  '긴 휴식',
+  };
+
+  let mode        = 'focus';
+  let totalSecs   = cfg.focus * 60;
+  let remaining   = totalSecs;
+  let running     = false;
+  let interval    = null;
+  let doneCount   = 0;   // completed focus sessions this cycle
+
+  // ── DOM refs ──
+  const display      = document.getElementById('display');
+  const modeLabel    = document.getElementById('modeLabel');
+  const btnPlay      = document.getElementById('btnPlay');
+  const btnReset     = document.getElementById('btnReset');
+  const btnSkip      = document.getElementById('btnSkip');
+  const sessionDots  = document.getElementById('sessionDots');
+  const sessionText  = document.getElementById('sessionText');
+  const ring         = document.querySelector('.ring-prog');
+  const modeTabs     = document.querySelectorAll('.mode-tabs button');
+  const settingsToggle = document.getElementById('settingsToggle');
+  const settingsPanel  = document.getElementById('settingsPanel');
+  const toastEl      = document.getElementById('toast');
+  const setFocusEl   = document.getElementById('setFocus');
+  const setShortEl   = document.getElementById('setShort');
+  const setLongEl    = document.getElementById('setLong');
+  const setSessionsEl = document.getElementById('setSessions');
+
+  const CIRC = 2 * Math.PI * 96; // ≈ 603.19
+
+  // ── Audio (Web Audio API beep) ──
+  function beep(type = 'done') {
+    try {
+      const ctx  = new (window.AudioContext || window.webkitAudioContext)();
+      const freqs = type === 'done' ? [523, 659, 784] : [784, 659, 523];
+      freqs.forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.type = 'sine';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.18);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.3);
+        o.start(ctx.currentTime + i * 0.18);
+        o.stop(ctx.currentTime  + i * 0.18 + 0.3);
+      });
+    } catch(e) {}
+  }
+
+  // ── Toast ──
+  let toastTimer;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3000);
+  }
+
+  // ── Render ──
+  function fmt(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  }
+
+  function renderRing() {
+    const pct = remaining / totalSecs;
+    ring.style.strokeDashoffset = CIRC * (1 - pct);
+  }
+
+  function renderDots() {
+    sessionDots.innerHTML = '';
+    for (let i = 0; i < cfg.sessions; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' +
+        (i < doneCount ? ' done' : '') +
+        (i === doneCount && mode === 'focus' ? ' current' : '');
+      sessionDots.appendChild(d);
+    }
+    sessionText.textContent = `세션 ${doneCount} / ${cfg.sessions}`;
+  }
+
+  function applyMode(m) {
+    mode = m;
+    document.body.dataset.mode = m;
+    ring.style.stroke = getComputedStyle(document.body).getPropertyValue('--clr-active').trim();
+
+    modeTabs.forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+
+    const mins = m === 'focus' ? cfg.focus : m === 'short' ? cfg.short : cfg.long;
+    totalSecs = mins * 60;
+    remaining = totalSecs;
+
+    display.textContent = fmt(remaining);
+    modeLabel.textContent = LABELS[m];
+    renderRing();
+    renderDots();
+  }
+
+  // ── Timer logic ──
+  function tick() {
+    remaining--;
+    display.textContent = fmt(remaining);
+    renderRing();
+
+    // Update page title
+    document.title = `${fmt(remaining)} — ${LABELS[mode]}`;
+
+    if (remaining <= 0) {
+      clearInterval(interval);
+      running = false;
+      display.classList.remove('ticking');
+      btnPlay.textContent = '시작';
+      onTimerEnd();
+    }
+  }
+
+  function onTimerEnd() {
+    beep('done');
+    if (mode === 'focus') {
+      doneCount++;
+      if (doneCount >= cfg.sessions) {
+        showToast('🎉 목표 달성! 긴 휴식을 취하세요.');
+        doneCount = 0;
+        applyMode('long');
+      } else {
+        showToast('✅ 집중 완료! 짧은 휴식을 취하세요.');
+        applyMode('short');
+      }
+    } else {
+      showToast('⏰ 휴식 종료! 다시 집중해봐요.');
+      applyMode('focus');
+    }
+    renderDots();
+    // Browser notification
+    if (Notification.permission === 'granted') {
+      new Notification('뽀모도로', { body: toastEl.textContent, icon: '🍅' });
+    }
+  }
+
+  function startStop() {
+    if (running) {
+      clearInterval(interval);
+      running = false;
+      btnPlay.textContent = '계속';
+      display.classList.remove('ticking');
+      document.title = `(일시정지) ${fmt(remaining)}`;
+    } else {
+      if (remaining === 0) {
+        remaining = totalSecs;
+        display.textContent = fmt(remaining);
+        renderRing();
+      }
+      interval = setInterval(tick, 1000);
+      running = true;
+      btnPlay.textContent = '일시정지';
+      display.classList.add('ticking');
+      // Request notification permission
+      if (Notification.permission === 'default') Notification.requestPermission();
+    }
+  }
+
+  function reset() {
+    clearInterval(interval);
+    running = false;
+    remaining = totalSecs;
+    display.textContent = fmt(remaining);
+    display.classList.remove('ticking');
+    btnPlay.textContent = '시작';
+    renderRing();
+    document.title = '뽀모도로 타이머';
+  }
+
+  function skip() {
+    clearInterval(interval);
+    running = false;
+    display.classList.remove('ticking');
+    btnPlay.textContent = '시작';
+    if (mode === 'focus') {
+      doneCount = Math.min(doneCount + 1, cfg.sessions);
+      if (doneCount >= cfg.sessions) { doneCount = 0; applyMode('long'); }
+      else applyMode('short');
+    } else {
+      applyMode('focus');
+    }
+  }
+
+  // ── Event listeners ──
+  btnPlay.addEventListener('click', startStop);
+  btnReset.addEventListener('click', reset);
+  btnSkip.addEventListener('click', skip);
+
+  modeTabs.forEach(btn => btn.addEventListener('click', () => {
+    if (running) { clearInterval(interval); running = false; display.classList.remove('ticking'); }
+    applyMode(btn.dataset.mode);
+    btnPlay.textContent = '시작';
+    document.title = '뽀모도로 타이머';
+  }));
+
+  settingsToggle.addEventListener('click', () => {
+    settingsPanel.classList.toggle('open');
+  });
+
+  document.getElementById('btnSave').addEventListener('click', () => {
+    cfg.focus    = Math.max(1, parseInt(setFocusEl.value)    || 25);
+    cfg.short    = Math.max(1, parseInt(setShortEl.value)    || 5);
+    cfg.long     = Math.max(1, parseInt(setLongEl.value)     || 15);
+    cfg.sessions = Math.max(1, parseInt(setSessionsEl.value) || 4);
+    setFocusEl.value    = cfg.focus;
+    setShortEl.value    = cfg.short;
+    setLongEl.value     = cfg.long;
+    setSessionsEl.value = cfg.sessions;
+
+    doneCount = 0;
+    clearInterval(interval);
+    running = false;
+    display.classList.remove('ticking');
+    btnPlay.textContent = '시작';
+    applyMode(mode);
+    settingsPanel.classList.remove('open');
+    showToast('설정이 저장되었습니다.');
+    document.title = '뽀모도로 타이머';
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space')   { e.preventDefault(); startStop(); }
+    if (e.code === 'KeyR')    reset();
+    if (e.code === 'KeyS')    skip();
+    if (e.code === 'Digit1')  applyMode('focus');
+    if (e.code === 'Digit2')  applyMode('short');
+    if (e.code === 'Digit3')  applyMode('long');
+  });
+
+  // ── Init ──
+  applyMode('focus');
+  document.title = '뽀모도로 타이머';
+})();
+</script>
+</body>
+</html>
